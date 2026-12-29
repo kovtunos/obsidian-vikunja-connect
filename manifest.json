@@ -1,0 +1,9 @@
+{
+  "id": "vikunja-connect",
+  "name": "Vikunja Connect",
+  "version": "0.2.0",
+  "minAppVersion": "1.5.0",
+  "description": "Показывает задачи проектов Vikunja внутри заметок.",
+  "author": "kovtunos",
+  "isDesktopOnly": false
+}
