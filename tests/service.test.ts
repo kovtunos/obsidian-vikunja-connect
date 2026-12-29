@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { TaskService } from "../src/service";
 import { DEFAULT_SETTINGS, UserError } from "../src/config";
 import { Snapshot } from "../src/api";
+import { setLanguage } from "../src/i18n";
+
+setLanguage("ru");
 
 const config={project:"DEMO",columns:["Doing","Review"]};
 const credentials={baseUrl:"https://tasks.example",token:"secret"};

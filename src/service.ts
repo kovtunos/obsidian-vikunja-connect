@@ -1,3 +1,4 @@
+import { text } from "./i18n";
 import { BlockConfig, Settings, UserError } from "./config";
 import { Credentials, readCredentials } from "./credentials";
 import { Snapshot, VikunjaApi } from "./api";
@@ -54,7 +55,7 @@ export class TaskService {
       return { snapshot };
     } catch (error) {
       if (generation !== this.generation) return {};
-      const message = error instanceof UserError ? error.message : "Не удалось загрузить задачи Vikunja.";
+      const message = error instanceof UserError ? error.message : text("Could not load tasks from Vikunja.", "Не удалось загрузить задачи Vikunja.");
       this.errors.set(key, message);
       return {
         snapshot: this.cache.get(key),

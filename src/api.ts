@@ -1,3 +1,4 @@
+import { text } from "./i18n";
 import { BlockConfig, UserError } from "./config";
 import { Credentials } from "./credentials";
 import { Transport } from "./transport";
@@ -22,22 +23,22 @@ export interface Snapshot {
 }
 function record(value: unknown): RecordValue {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new UserError("Неожиданный формат ответа Vikunja.");
+    throw new UserError(text("Unexpected response format from Vikunja.", "Неожиданный формат ответа Vikunja."));
   }
   return value as RecordValue;
 }
 function array(value: unknown): unknown[] {
-  if (!Array.isArray(value)) throw new UserError("Vikunja должна вернуть список.");
+  if (!Array.isArray(value)) throw new UserError(text("Expected a list from Vikunja.", "Vikunja должна вернуть список."));
   return value;
 }
 function id(value: unknown): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) {
-    throw new UserError("Некорректный ID в ответе Vikunja.");
+    throw new UserError(text("Invalid ID in the Vikunja response.", "Некорректный ID в ответе Vikunja."));
   }
   return value;
 }
 function title(value: unknown): string {
-  if (typeof value !== "string") throw new UserError("Нет названия в ответе Vikunja.");
+  if (typeof value !== "string") throw new UserError(text("Missing title in the Vikunja response.", "Нет названия в ответе Vikunja."));
   return value;
 }
 
@@ -52,7 +53,7 @@ export class VikunjaApi {
       const total = response.total;
       if (typeof totalPages !== "number" || !Number.isSafeInteger(totalPages) || totalPages < 0 || totalPages > 1000 ||
           typeof total !== "number" || !Number.isSafeInteger(total) || total < 0) {
-        throw new UserError("Некорректная пагинация в ответе Vikunja.");
+        throw new UserError(text("Invalid pagination in the Vikunja response.", "Некорректная пагинация в ответе Vikunja."));
       }
       const before = rows.size;
       for (const value of response.items === null ? [] : array(response.items)) {
@@ -62,10 +63,10 @@ export class VikunjaApi {
       // Some v2 lists return every item even when per_page is smaller than total.
       if (rows.size >= total) return [...rows.values()];
       if (page >= totalPages || rows.size === before) {
-        throw new UserError("Не удалось загрузить все страницы списка Vikunja.");
+        throw new UserError(text("Could not load all pages of the Vikunja list.", "Не удалось загрузить все страницы списка Vikunja."));
       }
     }
-    throw new UserError("Слишком много страниц Vikunja.");
+    throw new UserError(text("Too many pages in the Vikunja response.", "Слишком много страниц Vikunja."));
   }
 
   async projects(): Promise<Project[]> {
@@ -78,19 +79,21 @@ export class VikunjaApi {
     const projects = await this.projects();
     const matches = projects.filter((project) => project.identifier.toUpperCase() === config.project);
     if (matches.length !== 1) {
-      throw new UserError(matches.length ? "Код проекта неоднозначен." :
-        "Проект " + config.project + " не найден среди доступных. Проверь код и права токена.");
+      throw new UserError(matches.length ? text("The project code is ambiguous.", "Код проекта неоднозначен.") :
+        text(`Project ${config.project} was not found among accessible projects. Check the code and token permissions.`,
+          `Проект ${config.project} не найден среди доступных. Проверь код и права токена.`));
     }
     const project = matches[0]!;
     const views: View[] = (await this.list("/api/v2/projects/" + project.id + "/views")).map((row) => {
       return { id: id(row.id), title: title(row.title), view_kind: title(row.view_kind) };
     });
     const boards = views.filter((view) => view.view_kind === "kanban");
-    if (!boards.length) throw new UserError("У проекта нет Kanban-доски. Создай её в Vikunja.");
+    if (!boards.length) throw new UserError(text("This project has no Kanban board. Create one in Vikunja.", "У проекта нет Kanban-доски. Создай её в Vikunja."));
     if (boards.length !== 1) {
-      throw new UserError("У проекта несколько Kanban-досок: " +
-        boards.map((board) => board.title + " (ID " + board.id + ")").join(", ") +
-        ". Автоматический выбор невозможен. Явный выбор доски пока не поддерживается.");
+      const names = boards.map((board) => board.title + " (ID " + board.id + ")").join(", ");
+      throw new UserError(text(
+        `This project has multiple Kanban boards: ${names}. Automatic selection is not possible, and explicit board selection is not yet supported.`,
+        `У проекта несколько Kanban-досок: ${names}. Автоматический выбор невозможен. Явный выбор доски пока не поддерживается.`));
     }
     const path = "/api/v2/projects/" + project.id + "/views/" + boards[0]!.id;
     const buckets = (await this.list(path + "/buckets")).map((row) => {
@@ -101,8 +104,8 @@ export class VikunjaApi {
     for (const name of config.columns) {
       const matching = buckets.filter((bucket) => bucket.title === name);
       if (matching.length !== 1) {
-        warnings.push(matching.length ? "Несколько колонок с названием «" + name + "»." :
-          "Колонка «" + name + "» отсутствует.");
+        warnings.push(matching.length ? text(`Multiple columns are named “${name}”.`, `Несколько колонок с названием «${name}».`) :
+          text(`Column “${name}” is missing.`, `Колонка «${name}» отсутствует.`));
       } else groups.push({ ...matching[0]!, tasks: [] });
     }
     if (groups.length) {
@@ -117,7 +120,7 @@ export class VikunjaApi {
           const bucket = record(value);
           const bucketId = id(bucket.id);
           if (typeof bucket.count !== "number" || !Number.isSafeInteger(bucket.count) || bucket.count < 0) {
-            throw new UserError("Некорректное число задач в колонке Vikunja.");
+            throw new UserError(text("Invalid task count in a Vikunja column.", "Некорректное число задач в колонке Vikunja."));
           }
           expected += bucket.count;
           const tasks = bucket.tasks == null ? [] : array(bucket.tasks);
@@ -140,7 +143,7 @@ export class VikunjaApi {
           }
         }
         if (allSeen.size >= expected) break;
-        if (!added || page === 1000) throw new UserError("Не удалось загрузить все страницы задач Vikunja.");
+        if (!added || page === 1000) throw new UserError(text("Could not load all pages of Vikunja tasks.", "Не удалось загрузить все страницы задач Vikunja."));
       }
       for (const group of groups) {
         group.tasks = [...byId.get(group.id)!.values()].sort((a, b) => a.position - b.position || a.id - b.id);

@@ -1,12 +1,16 @@
 # Vikunja Connect
 
-Плагин Obsidian для просмотра задач Vikunja внутри заметок на компьютере и Android. Использует API v2 и не изменяет задачи.
+View tasks from your Vikunja server inside Obsidian notes on desktop and Android. The plugin uses Vikunja API v2 and never modifies tasks.
 
-## Установка через BRAT
+The interface follows the Obsidian language on each device: Russian for Russian locales, English otherwise. Project, column, and task names appear exactly as they do in Vikunja.
 
-Установи и включи BRAT в Community plugins. В настройках BRAT выбери **Add beta plugin**, укажи `https://github.com/kovtunos/obsidian-vikunja-connect` и установи последнюю версию. Включи Vikunja Connect в Community plugins и настрой подключение к своему серверу. Обновления можно получать через BRAT.
+## Install with BRAT
 
-## Использование
+Install and enable BRAT under **Community plugins**. In BRAT settings, select **Add beta plugin**, enter `https://github.com/kovtunos/obsidian-vikunja-connect`, and install the latest release. Enable Vikunja Connect under **Community plugins**, then [connect to your server](#connect-to-vikunja). BRAT can install future updates.
+
+## Show tasks in a note
+
+Add a fenced `vikunja` block in your note:
 
 ````markdown
 ```vikunja
@@ -14,7 +18,9 @@ project: DEMO
 ```
 ````
 
-`project` — код проекта или непустой список кодов, не числовые ID. Коды нормализуются без учёта регистра и пробелов по краям; повторы запрещены. По умолчанию показываются Doing, Review и To-Do. To-Do свёрнута: видны только число задач и «Развернуть». Нажатие раскрывает список, «Свернуть» скрывает его. Раскрытие сохраняется отдельно для каждого проекта на время жизни блока, в том числе при переключении вкладок и обновлении. Явный `columns` задаёт общий для всех проектов состав и порядок групп. Можно выбрать другие колонки по их точным названиям:
+Use a project code, not a numeric ID. Codes are case-insensitive, surrounding spaces are ignored, and duplicates are not allowed. The default columns are `Doing`, `Review`, and `To-Do`. The `To-Do` list starts collapsed and shows the task count. Use **Expand** or **Collapse** to toggle it. Each project keeps its own expanded state across refreshes and tab switches while the block is open.
+
+To choose different columns or change their order, use their exact names from Vikunja:
 
 ````markdown
 ```vikunja
@@ -23,7 +29,7 @@ columns: [To-Do, Doing, Review]
 ```
 ````
 
-Несколько проектов отображаются вкладками в указанном порядке:
+To show several projects as tabs, supply a nonempty list of codes. The same column selection applies to every tab:
 
 ````markdown
 ```vikunja
@@ -32,65 +38,63 @@ columns: [Doing, Review, To-Do]
 ```
 ````
 
-При открытии активен первый проект. Одиночный код и список из одного кода показываются без вкладок. На вкладках указаны коды, полное название проекта доступно во всплывающей подсказке. Вкладки занимают одну горизонтально прокручиваемую строку и на компьютере, и на мобильном устройстве. С клавиатуры вкладки переключаются стрелками влево/вправо, Home и End.
+Tabs follow the listed order, with the first project selected. A single project has no tab bar, even when supplied as a one-item list. Each tab shows the project code, with the full name in its tooltip. On desktop and mobile, tabs scroll horizontally in one row. Use the Left and Right arrow keys, Home, or End to navigate.
 
-Единственная Kanban-доска выбирается автоматически. Если их несколько, блок показывает названия и ID, но не выбирает случайную. Явный выбор доски в этой версии не поддерживается.
+A project with one Kanban view uses it automatically. If there are multiple Kanban views, the plugin lists their names and IDs rather than guessing. Selecting a specific view is not supported yet.
 
-Задачи отображаются списком по колонкам в режиме чтения и Live Preview. Внутри колонки сохраняется порядок карточек. Название и код ведут на задачу в Vikunja. Сроки отображаются в локальном часовом поясе, просроченными считаются даты раньше сегодняшней. Отсутствующая колонка даёт предупреждение, пустая — «Нет задач».
+In Reading view and Live Preview, tasks appear in column order and retain their card order within each column. The title and code link to the task in Vikunja, not to a local note. Due dates use the local time zone. A task is overdue if its due date is before today. Missing columns show a warning; existing columns with no tasks show **No tasks**.
 
-Ссылки ведут на задачи в Vikunja, а не на локальные файлы Obsidian.
+## Connect to Vikunja
 
-## Подключение
+Choose one connection source in the plugin settings:
 
-В настройках плагина выбери один источник:
-
-- «Вручную»: URL сервера без `/api/v2` и API-токен.
-- «Из файла»: абсолютный путь или `~/…` к текстовому файлу:
+- **Manual:** enter the final server URL without `/api/v2`, plus an API token.
+- **From file** (desktop only): enter an absolute path or a path starting with `~/` to a text file containing:
 
 ```dotenv
 VIKUNJA_URL=https://tasks.example.com
 VIKUNJA_TOKEN=your-token
 ```
 
-Поддерживаются пустые строки, комментарии отдельной строкой, необязательный `export` и значения в кавычках. Подстановки переменных и shell-команды не выполняются. При ошибке файла ручные поля не используются.
+The file may contain blank lines, whole-line comments, an optional `export` prefix, and quoted values. Variables are not expanded and shell commands never run. If the file cannot be used, the plugin does not fall back to manual credentials.
 
-Токену нужен доступ на чтение проектов, представлений, колонок и задач. Для удалённого сервера используй HTTPS. На компьютере TLS проверяется, HTTP-перенаправления не выполняются. На Android запросы идут через штатный `requestUrl` Obsidian без CORS-ограничений; проверку сертификатов и обработку перенаправлений выполняет Obsidian. Указывай конечный HTTPS-адрес сервера. Токены и URL с credentials не выводятся в сообщениях об ошибках.
+Grant the token read access to projects, views, columns, and tasks. Use the final HTTPS URL for remote servers. On desktop, the plugin validates TLS certificates and does not follow HTTP redirects. On Android it uses Obsidian’s native `requestUrl`, which is not subject to browser CORS restrictions. Obsidian handles certificates and redirects there. Error messages do not expose tokens or URLs containing credentials.
 
-Ручной токен сохраняется открытым текстом в `.obsidian/plugins/vikunja-connect/data.json`. Для хранения вне синхронизируемого хранилища используй внешний файл с правами `600`. В файловом режиме сохраняется только путь, ручные URL и токен очищаются. Путь и подключение нельзя задавать внутри заметок.
+**Manual tokens are stored as plain text** in `.obsidian/plugins/vikunja-connect/data.json` (or the equivalent path in a custom configuration folder). To keep credentials outside a synced vault on desktop, use an external file with permissions `600`. Saving in file mode keeps only the path and clears the manual URL and token. Notes cannot specify credentials or a credential file path.
 
-Кнопка «Проверить подключение» проверяет доступ к списку проектов. Блок дополнительно проверяет доступ к доске и задачам. Изменения применяются кнопкой «Сохранить».
+**Test connection** checks access to the project list without saving changes. Opening a task block also checks access to the board and tasks. Select **Save** to apply the settings.
 
 ### Android
 
-Сборка 0.2.0 поддерживает мобильный Obsidian: при запуске не загружаются модули Node.js, для запросов используется нативный HTTP API Obsidian. Блоки `vikunja` менять не нужно.
+Mobile support was introduced in 0.2.0. The plugin uses Obsidian’s native HTTP API without loading Node.js modules. Existing `vikunja` blocks work unchanged.
 
-После синхронизации `.obsidian-mobile/plugins/vikunja-connect/` перезапусти Obsidian на телефоне и включи Vikunja Connect. В его настройках введи URL сервера и API-токен вручную, нажми «Проверить подключение», затем «Сохранить». Открой заметку с блоком задач и нажми «Обновить».
+Install through BRAT on the phone, or sync the plugin files to your mobile configuration folder (for example, `.obsidian-mobile/plugins/vikunja-connect/`), restart Obsidian, and enable the plugin. Enter the server URL and API token manually, select **Test connection**, then **Save**. Open a note with a task block and select **Refresh**.
 
-Внешний env-файл с компьютера на Android недоступен. Мобильный режим поддерживает только ручное подключение. Токен не переносится установкой сборки: он сохраняется открытым текстом в `data.json` мобильной конфигурации после ручного ввода. Учитывай синхронизацию этой папки и используй отдельный токен с правами только на чтение. Настройки desktop-подключения сохраняются.
+Android cannot use the desktop credentials file. Installing the plugin does not transfer a token. Once entered, the token is stored unencrypted in the mobile configuration’s `data.json`. Check whether that folder is synced and use a separate read-only token. Separate desktop and mobile configuration folders keep the two connections independent.
 
+## Refresh behavior
 
-## Обновление
+Opening a block loads every listed project, using fresh in-memory results when available. Visible blocks refresh all their projects every 60 seconds by default. You can change the interval in settings. **Refresh** reloads every project in the block, not just the active tab. Concurrent requests for the same data are shared.
 
-При открытии блока все указанные проекты предварительно загружаются: используется свежий результат из памяти или выполняется загрузка. Затем видимые блоки обновляют все выбранные проекты каждые 60 секунд, интервал настраивается. «Обновить» запускает принудительную загрузку всех выбранных проектов, а не только активной вкладки. Одинаковые параллельные запросы объединяются.
+The active tab shows its own tasks, last update time, and errors. If one project fails, the others can still load. A failed refresh keeps that project’s last successful result and displays a warning and timestamp. Task data is never written to disk. Changing connection settings clears the cache. Closing a block or disabling the plugin stops its timers.
 
-Данные, время обновления и ошибки показываются для активного проекта. Ошибка одного проекта не мешает загрузке остальных; при ошибке остаётся его последний успешный результат с предупреждением и временем обновления. Данные задач не сохраняются на диск. Смена подключения очищает кэш. Закрытие блока и отключение плагина останавливают его таймеры. Запросы только GET, ожидание ограничено 15 секундами на запрос. На Android нативный API не позволяет отменить зависший запрос: после тайм-аута плагин перестаёт ждать, но загрузка может продолжаться. Лимит ответа 16 МБ проверяется после нативной буферизации, а на компьютере — во время загрузки.
+The plugin sends only GET requests, with a 15-second timeout per request. On Android, the plugin stops waiting after the timeout, but Obsidian’s native API may continue the download. The 16 MiB response limit is enforced during download on desktop and after native buffering on Android.
 
-## Сборка и установка
+## Build and install manually
 
-Требуется Node.js 22+ для разработки:
+Development requires Node.js 22 or later:
 
 ```sh
 npm ci
 npm run check
 ```
 
-Скопируй `main.js`, `manifest.json` и `styles.css` в `<vault>/.obsidian/plugins/vikunja-connect/`, затем включи плагин в Community plugins. При обновлении замени эти три файла и перезагрузи плагин. `data.json` заменять не нужно.
+`npm run check` type-checks the code, runs API, connection, cache, rendering, and lifecycle tests, then builds `main.js`. Tests that use a mock Obsidian API do not replace testing inside Obsidian.
 
-`npm run check` проверяет TypeScript, запускает тесты API, подключения, кэша, DOM и жизненного цикла на mock Obsidian API, затем собирает `main.js`. Mock-тесты не заменяют проверку внутри настоящего Obsidian.
+Copy `main.js`, `manifest.json`, and `styles.css` into `<vault>/.obsidian/plugins/vikunja-connect/` and enable the plugin under **Community plugins**. To update manually, replace those three files and reload the plugin. Keep your existing `data.json`.
 
-## API v2
+## API compatibility
 
-Версия 0.1.1 (2026-11-07) проверена с Vikunja 2.8.0. Настройки подключения и YAML-блоки менять не нужно. Старый API v1 больше не вызывается.
+Version 0.1.1 was tested with Vikunja 2.8.0 on November 7, 2026. Migrating to API v2 did not require changes to connection settings or YAML blocks. The plugin no longer calls API v1.
 
-Проекты, представления и колонки читаются из `items` с учётом `total` и `total_pages`. Задачи Kanban загружаются через `/api/v2/projects/{project}/views/{view}/buckets/tasks`: страницы задач внутри колонок собираются до их `count`, а не по числу колонок в `total`. Ограничение размера страницы сервером не обрывает список.
-
+Project, view, and column lists are read from `items`, using `total` and `total_pages` for pagination. Kanban tasks come from `/api/v2/projects/{project}/views/{view}/buckets/tasks`. The plugin reads pages until each column’s task `count` is reached, rather than treating `total` (the number of columns) as the task count. Server-side page-size limits do not truncate the list.

@@ -5,6 +5,9 @@ import { AddressInfo } from "node:net";
 import { once } from "node:events";
 import { createTransport } from "../src/transport";
 import { VikunjaApi } from "../src/api";
+import { setLanguage } from "../src/i18n";
+
+setLanguage("ru");
 
 async function server(handler: RequestListener) {
   const instance=createServer(handler);

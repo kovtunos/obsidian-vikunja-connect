@@ -1,9 +1,9 @@
 {
   "id": "vikunja-connect",
   "name": "Vikunja Connect",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "minAppVersion": "1.5.0",
-  "description": "Показывает задачи проектов Vikunja внутри заметок.",
+  "description": "View tasks from your Vikunja projects inside notes.",
   "author": "kovtunos",
   "isDesktopOnly": false
 }

@@ -1,5 +1,6 @@
 import { ViewState } from "./service";
 import { Group } from "./api";
+import { text, uiLanguage } from "./i18n";
 
 export interface BlockUiState {
   expandedGroups: Set<number>;
@@ -37,7 +38,6 @@ function renderTabs(root: HTMLElement, projectCode: string, options: ProjectTabs
     const id = "vkc-block-" + ++nextBlockId;
     const list = element(root, "div", "vkc-tabs");
     list.setAttribute("role", "tablist");
-    list.setAttribute("aria-label", "Проекты");
     const panel = element(root, "div", "vkc-panel");
     panel.id = id + "-panel";
     panel.setAttribute("role", "tabpanel");
@@ -45,6 +45,7 @@ function renderTabs(root: HTMLElement, projectCode: string, options: ProjectTabs
     tabs = { list, panel, buttons: new Map(), options, id, nextTabId: 0 };
     tabStates.set(root, tabs);
   }
+  tabs.list.setAttribute("aria-label", text("Projects", "Проекты"));
   tabs.options = options;
   const current = tabs;
   const codes = new Set(options.projects.map(project => project.code));
@@ -114,7 +115,7 @@ function element<K extends keyof HTMLElementTagNameMap>(
 export function dueDateInfo(value: string, now = new Date()): { label: string; overdue: boolean } {
   const date = new Date(value);
   const format = (d: Date) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
-  return { label: date.toLocaleDateString("ru-RU"), overdue: format(date) < format(now) };
+  return { label: date.toLocaleDateString(uiLanguage()), overdue: format(date) < format(now) };
 }
 export function renderBlock(
   root: HTMLElement, projectCode: string, state: ViewState, busy: boolean, refresh: () => void,
@@ -125,7 +126,8 @@ export function renderBlock(
   root.classList.add("vikunja-connect");
   root.setAttribute("aria-busy", String(busy));
   root.setAttribute("role", "group");
-  root.setAttribute("aria-label", hasTabs ? "Задачи проектов" : "Задачи проекта " + projectCode);
+  root.setAttribute("aria-label", hasTabs ? text("Project tasks", "Задачи проектов")
+    : text("Tasks for project ", "Задачи проекта ") + projectCode);
   let content = root;
   if (hasTabs) content = renderTabs(root, projectCode, tabs);
   else {
@@ -143,9 +145,10 @@ function renderContent(
   status.setAttribute("role", "status");
   if (state.error) {
     status.classList.add("vkc-warning");
-    status.textContent = (state.snapshot ? "Данные устарели. " : "") + state.error;
+    status.textContent = (state.snapshot ? text("Data is out of date. ", "Данные устарели. ") : "") + state.error;
   } else if (!state.snapshot) {
-    status.textContent = busy ? "Загрузка задач…" : "Нет данных. Нажми «Обновить».";
+    status.textContent = busy ? text("Loading tasks…", "Загрузка задач…")
+      : text("No data. Select Refresh.", "Нет данных. Нажми «Обновить».");
   }
   if (!state.snapshot) {
     renderFooter(root, projectCode, state, busy, refresh, allProjects);
@@ -166,9 +169,10 @@ function renderContent(
         const expanded = ui.expandedGroups.has(group.id);
         body.hidden = !expanded;
         section.classList.toggle("is-expanded", expanded);
-        toggle.textContent = expanded ? "Свернуть" : "Развернуть";
+        const action = expanded ? text("Collapse", "Свернуть") : text("Expand", "Развернуть");
+        toggle.textContent = action;
         toggle.setAttribute("aria-expanded", String(expanded));
-        toggle.setAttribute("aria-label", (expanded ? "Свернуть" : "Развернуть") + " задачи To-Do");
+        toggle.setAttribute("aria-label", action + text(" To-Do tasks", " задачи To-Do"));
         if (expanded && !body.hasChildNodes()) renderTasks(body, group, snapshot.baseUrl);
       };
       toggle.addEventListener("click", () => {
@@ -184,7 +188,7 @@ function renderContent(
 
 function renderTasks(root: HTMLElement, group: Group, baseUrl: string): void {
   if (!group.tasks.length) {
-    element(root, "p", "vkc-empty", "Нет задач");
+    element(root, "p", "vkc-empty", text("No tasks", "Нет задач"));
     return;
   }
   const list = element(root, "ul", "vkc-tasks");
@@ -201,7 +205,7 @@ function renderTasks(root: HTMLElement, group: Group, baseUrl: string): void {
       const info = dueDateInfo(task.dueDate);
       const due = element(item, "time", "vkc-due" + (info.overdue ? " is-overdue" : ""), info.label);
       due.dateTime = task.dueDate;
-      due.title = (info.overdue ? "Просрочено: " : "Срок: ") + info.label;
+      due.title = (info.overdue ? text("Overdue: ", "Просрочено: ") : text("Due: ", "Срок: ")) + info.label;
       due.setAttribute("aria-label", due.title);
     }
   }
@@ -214,12 +218,15 @@ function renderFooter(
   if (state.snapshot) {
     const updated = element(footer, "div", "vkc-updated");
     const time = element(updated, "time");
-    time.dateTime = new Date(state.snapshot.updatedAt).toISOString();
-    time.textContent = "Обновлено: " + new Date(state.snapshot.updatedAt).toLocaleString("ru-RU");
+    const timestamp = new Date(state.snapshot.updatedAt);
+    time.dateTime = timestamp.toISOString();
+    time.textContent = text("Updated: ", "Обновлено: ") + timestamp.toLocaleString(uiLanguage());
   }
-  const button = element(footer, "button", "vkc-refresh", busy ? "Обновляется…" : "Обновить");
+  const button = element(footer, "button", "vkc-refresh",
+    busy ? text("Refreshing…", "Обновляется…") : text("Refresh", "Обновить"));
   button.type = "button";
   button.disabled = busy;
-  button.setAttribute("aria-label", allProjects ? "Обновить задачи всех проектов" : "Обновить задачи проекта " + projectCode);
+  button.setAttribute("aria-label", allProjects ? text("Refresh tasks for all projects", "Обновить задачи всех проектов")
+    : text("Refresh tasks for project ", "Обновить задачи проекта ") + projectCode);
   button.addEventListener("click", refresh);
 }

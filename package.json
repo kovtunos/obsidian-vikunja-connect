@@ -1,8 +1,8 @@
 {
   "name": "vikunja-connect",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "Задачи Vikunja внутри заметок Obsidian",
+  "description": "View tasks from your Vikunja projects inside Obsidian notes.",
   "scripts": {
     "build": "node esbuild.config.mjs",
     "typecheck": "tsc --noEmit",

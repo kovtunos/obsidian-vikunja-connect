@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { Window } from "happy-dom";
 import { renderBlock, dueDateInfo } from "../src/render";
 import { Snapshot } from "../src/api";
+import { setLanguage } from "../src/i18n";
+
+setLanguage("ru");
 
 function setup() {
   const window=new Window();
@@ -17,6 +20,31 @@ function snapshot(): Snapshot {
       identifier:"DEMO-4",position:1,dueDate:"2026-01-01T00:00:00Z"}]},
       {id:45,title:"Empty",tasks:[]}]};
 }
+test("English controls and local dates preserve Vikunja names and identifiers", t => {
+  setLanguage("en");
+  t.after(() => setLanguage("ru"));
+  const {root}=setup();
+  const data=snapshot();
+  const local=new Date(2001,10,23,0,15);
+  data.updatedAt=local.getTime();
+  data.groups=[{id:44,title:"В работе",tasks:[{id:148,title:"Обновить",identifier:"ПЛАН-4",
+    position:1,dueDate:local.toISOString()}]}];
+  const projects=[{code:"ПЛАН",title:"Проекты"},{code:"DEMO"}];
+  renderBlock(root,"ПЛАН",{snapshot:data},false,()=>{},undefined,{projects,select:()=>{}});
+  assert.equal(root.querySelector('[role="tablist"]')!.getAttribute("aria-label"),"Projects");
+  const tab=root.querySelector<HTMLButtonElement>('[role="tab"]')!;
+  assert.equal(tab.textContent,"ПЛАН");
+  assert.equal(tab.title,"Проекты");
+  assert.equal(root.querySelector("h4")!.textContent,"В работе · 1");
+  assert.equal(root.querySelector(".vkc-task-title")!.textContent,"Обновить");
+  assert.equal(root.querySelector(".vkc-task-code")!.textContent,"ПЛАН-4");
+  const due=root.querySelector<HTMLTimeElement>(".vkc-due")!;
+  assert.equal(due.textContent,"11/23/2001");
+  assert.equal(due.getAttribute("aria-label"),"Overdue: 11/23/2001");
+  assert.equal(due.dateTime,local.toISOString());
+  assert.equal(root.querySelector(".vkc-updated")!.textContent,"Updated: "+local.toLocaleString("en"));
+  assert.equal(root.querySelector(".vkc-refresh")!.textContent,"Refresh");
+});
 test("DOM: список, ссылки, срок, пустая группа и предупреждение", () => {
   const {root}=setup();
   renderBlock(root,"DEMO",{snapshot:snapshot()},false,()=>{});

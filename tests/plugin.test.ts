@@ -15,7 +15,8 @@ before(async()=>{
 });
 const tick=()=>new Promise<void>(resolve=>setImmediate(resolve));
 async function setup(mobile = false, data: unknown = null,
-  requestUrl?: (request: {url: string}) => Promise<{status: number; text: string}>) {
+  requestUrl?: (request: {url: string}) => Promise<{status: number; text: string}>,
+  language = "ru", legacy = false) {
   const window=new Window();
   Object.defineProperty(window.document,"hidden",{value:false,configurable:true});
   Object.assign(window.HTMLElement.prototype,{isShown(){return true;}});
@@ -49,6 +50,8 @@ async function setup(mobile = false, data: unknown = null,
         Plugin,MarkdownRenderChild,PluginSettingTab,Setting:class {},
         Notice:class {constructor(message:string){notices.push(message);}},parseYaml:parse,
         Platform:{isMobileApp:mobile},requestUrl,
+        getLanguage: legacy ? undefined : () => language,
+        moment: {locale: () => legacy ? language : "de"},
       };
       if (mobile) throw new Error("Android cannot load " + name);
       return require(name);
@@ -69,6 +72,19 @@ async function setup(mobile = false, data: unknown = null,
   };
   return {plugin,mount,timers,window,notices};
 }
+test("validation follows the Obsidian language on desktop and mobile", async () => {
+  for (const [language, expected] of [
+    ["ru", "Укажите проект"], ["ru-RU", "Укажите проект"], ["en", "Specify a project"],
+    ["en-GB", "Specify a project"], ["fr", "Specify a project"],
+  ] as const) {
+    for (const mobile of [false, true]) {
+      for (const legacy of [false, true]) {
+        const {mount} = await setup(mobile, null, undefined, language, legacy);
+        assert.ok(mount("").root.textContent?.startsWith(expected), `${language}, mobile=${mobile}, legacy=${legacy}`);
+      }
+    }
+  }
+});
 test("плагин регистрирует кодовый блок, загружает данные и очищает таймеры при закрытии", async()=>{
   const {plugin,mount,timers}=await setup();
   let calls=0;

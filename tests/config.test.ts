@@ -7,6 +7,9 @@ import { mkdtemp, writeFile, rm, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { DEFAULT_SETTINGS } from "../src/config";
+import { setLanguage } from "../src/i18n";
+
+setLanguage("ru");
 
 test("минимальный блок и YAML-список колонок", () => {
   assert.deepEqual(parseBlock(parse("project: demo")), { projects: ["DEMO"], columns: ["Doing", "Review", "To-Do"] });

@@ -1,6 +1,7 @@
 import {
-  App, MarkdownRenderChild, Notice, Platform, Plugin, PluginSettingTab, Setting, parseYaml, requestUrl,
+  App, MarkdownRenderChild, Notice, Platform, Plugin, PluginSettingTab, Setting, getLanguage, moment, parseYaml, requestUrl,
 } from "obsidian";
+import { setLanguage, text } from "./i18n";
 import { BlockConfig, PanelConfig, DEFAULT_SETTINGS, Settings, UserError, normalizeSettings, parseBlock } from "./config";
 import { TaskService, ViewState } from "./service";
 import { BlockUiState, renderBlock } from "./render";
@@ -19,6 +20,7 @@ export default class VikunjaConnect extends Plugin {
   blocks = new Set<TaskBlock>();
 
   async onload(): Promise<void> {
+    setLanguage(getLanguage?.() ?? moment.locale());
     this.settings = normalizeSettings(await this.loadData());
     this.addSettingTab(new VikunjaSettingsTab(this.app, this));
     this.registerMarkdownCodeBlockProcessor("vikunja", (source, el, ctx) => {
@@ -28,7 +30,7 @@ export default class VikunjaConnect extends Plugin {
       } catch (error) {
         el.classList.add("vikunja-connect", "vkc-warning");
         el.setAttribute("role", "alert");
-        el.textContent = error instanceof UserError ? error.message : "Некорректный YAML в блоке vikunja.";
+        el.textContent = error instanceof UserError ? error.message : text("Invalid YAML in the vikunja block.", "Некорректный YAML в блоке vikunja.");
       }
     });
   }
@@ -133,13 +135,13 @@ class VikunjaSettingsTab extends PluginSettingTab {
     containerEl.empty();
     new Setting(containerEl).setName("Vikunja Connect").setHeading();
     new Setting(containerEl)
-      .setName("Источник подключения")
+      .setName(text("Connection source", "Источник подключения"))
       .setDesc(Platform.isMobileApp
-        ? "На Android подключение задаётся вручную. Внешний файл с компьютера недоступен."
-        : "Используется только выбранный источник. Данные подключения не задаются в заметках.")
+        ? text("On Android, enter the connection details manually. Files on your computer are not available.", "На Android подключение задаётся вручную. Внешний файл с компьютера недоступен.")
+        : text("Only the selected source is used. Connection details cannot be set in notes.", "Используется только выбранный источник. Данные подключения не задаются в заметках."))
       .addDropdown((dropdown) => {
-        dropdown.addOption("manual", "Вручную");
-        if (!Platform.isMobileApp) dropdown.addOption("file", "Из файла");
+        dropdown.addOption("manual", text("Manual", "Вручную"));
+        if (!Platform.isMobileApp) dropdown.addOption("file", text("From file", "Из файла"));
         dropdown.setValue(this.draft.credentialMode).onChange((value) => {
           this.draft.credentialMode = value === "file" ? "file" : "manual";
           this.display();
@@ -147,27 +149,27 @@ class VikunjaSettingsTab extends PluginSettingTab {
       });
     if (this.draft.credentialMode === "file") {
       new Setting(containerEl)
-        .setName("Файл подключения")
-        .setDesc("Абсолютный путь или ~/. В файле нужны VIKUNJA_URL= и VIKUNJA_TOKEN=. Файл не выполняется.")
+        .setName(text("Connection file", "Файл подключения"))
+        .setDesc(text("Enter an absolute path or a path starting with ~/. The file must contain VIKUNJA_URL= and VIKUNJA_TOKEN=. It is not executed.", "Абсолютный путь или ~/. В файле нужны VIKUNJA_URL= и VIKUNJA_TOKEN=. Файл не выполняется."))
         .addText((text) => text.setPlaceholder("~/.config/vikunja-agent/credentials.env")
           .setValue(this.draft.credentialPath).onChange((value) => { this.draft.credentialPath = value; }));
     } else {
-      new Setting(containerEl).setName("Адрес сервера")
-        .setDesc("Конечный адрес сервера без /api/v2. Используй HTTPS для удалённого сервера.")
+      new Setting(containerEl).setName(text("Server URL", "Адрес сервера"))
+        .setDesc(text("Use the final server URL without /api/v2. Use HTTPS for a remote server.", "Конечный адрес сервера без /api/v2. Используй HTTPS для удалённого сервера."))
         .addText((text) => text.setPlaceholder("https://tasks.example.com")
           .setValue(this.draft.serverUrl).onChange((value) => { this.draft.serverUrl = value; }));
-      new Setting(containerEl).setName("API-токен")
+      new Setting(containerEl).setName(text("API token", "API-токен"))
         .setDesc(Platform.isMobileApp
-          ? "Нужны права чтения проектов, представлений, колонок и задач. Токен хранится открытым текстом в data.json мобильной конфигурации и может синхронизироваться с ней. Введи его вручную."
-          : "Нужны права чтения проектов, представлений, колонок и задач. Ручной токен хранится открытым текстом в data.json плагина. Для хранения вне vault выбери файл.")
+          ? text("The token needs read access to projects, views, columns, and tasks. Enter it manually. It is stored as plain text in the mobile configuration’s data.json, which may be synced.", "Нужны права чтения проектов, представлений, колонок и задач. Токен хранится открытым текстом в data.json мобильной конфигурации и может синхронизироваться с ней. Введи его вручную.")
+          : text("The token needs read access to projects, views, columns, and tasks. A manual token is stored as plain text in the plugin’s data.json. To keep it outside the vault, use a file.", "Нужны права чтения проектов, представлений, колонок и задач. Ручной токен хранится открытым текстом в data.json плагина. Для хранения вне vault выбери файл."))
         .addText((text) => {
           text.inputEl.type = "password";
           text.inputEl.autocomplete = "off";
           text.setValue(this.draft.apiToken).onChange((value) => { this.draft.apiToken = value; });
         });
     }
-    new Setting(containerEl).setName("Интервал обновления, секунды")
-      .setDesc("По умолчанию 60. Допустимо от 15 до 86400. Фоновые скрытые блоки не опрашиваются.")
+    new Setting(containerEl).setName(text("Refresh interval (seconds)", "Интервал обновления, секунды"))
+      .setDesc(text("Default: 60. Range: 15–86400. Hidden blocks are not polled.", "По умолчанию 60. Допустимо от 15 до 86400. Фоновые скрытые блоки не опрашиваются."))
       .addText((text) => {
         text.inputEl.type = "number";
         text.inputEl.min = "15";
@@ -175,35 +177,35 @@ class VikunjaSettingsTab extends PluginSettingTab {
         text.setValue(String(this.draft.refreshSeconds))
           .onChange((value) => { this.draft.refreshSeconds = Number(value); });
       });
-    new Setting(containerEl).setName("Применить настройки")
+    new Setting(containerEl).setName(text("Apply settings", "Применить настройки"))
       .setDesc(Platform.isMobileApp
-        ? "Проверка использует поля выше без сохранения. «Сохранить» записывает подключение в мобильную конфигурацию."
-        : "Проверка подключения использует поля выше без сохранения. В файловом режиме ручной URL и токен при сохранении удаляются из data.json.")
-      .addButton((button) => button.setButtonText("Проверить подключение").onClick(async () => {
+        ? text("Test the connection without saving. Save writes the connection details to the mobile configuration.", "Проверка использует поля выше без сохранения. «Сохранить» записывает подключение в мобильную конфигурацию.")
+        : text("Test the connection without saving. In file mode, saving removes the manual URL and token from data.json.", "Проверка подключения использует поля выше без сохранения. В файловом режиме ручной URL и токен при сохранении удаляются из data.json."))
+      .addButton((button) => button.setButtonText(text("Test connection", "Проверить подключение")).onClick(async () => {
         button.setDisabled(true);
         try {
           const credentials = await readCredentials(this.draft, Platform.isMobileApp);
           const transport = Platform.isMobileApp
             ? createMobileTransport(credentials, requestUrl) : createTransport(credentials);
           const projects = await new VikunjaApi(transport, credentials).projects();
-          new Notice("Подключение работает. Доступно проектов: " + projects.length);
+          new Notice(text("Connected. Accessible projects: ", "Подключение работает. Доступно проектов: ") + projects.length);
         } catch (error) {
-          new Notice(error instanceof UserError ? error.message : "Не удалось проверить подключение.");
+          new Notice(error instanceof UserError ? error.message : text("Could not test the connection.", "Не удалось проверить подключение."));
         } finally { button.setDisabled(false); }
       }))
-      .addButton((button) => button.setButtonText("Сохранить").setCta().onClick(async () => {
+      .addButton((button) => button.setButtonText(text("Save", "Сохранить")).setCta().onClick(async () => {
         if (!Number.isInteger(this.draft.refreshSeconds) ||
             this.draft.refreshSeconds < 15 || this.draft.refreshSeconds > 86400) {
-          new Notice("Интервал должен быть целым числом от 15 до 86400 секунд.");
+          new Notice(text("The interval must be a whole number between 15 and 86400 seconds.", "Интервал должен быть целым числом от 15 до 86400 секунд."));
           return;
         }
         button.setDisabled(true);
         try {
           await this.plugin.applySettings(this.draft);
           this.draft = { ...this.plugin.settings };
-          new Notice("Настройки Vikunja Connect сохранены.");
+          new Notice(text("Vikunja Connect settings saved.", "Настройки Vikunja Connect сохранены."));
           this.display();
-        } catch { new Notice("Не удалось сохранить настройки Vikunja Connect."); }
+        } catch { new Notice(text("Could not save Vikunja Connect settings.", "Не удалось сохранить настройки Vikunja Connect.")); }
         finally { button.setDisabled(false); }
       }));
   }

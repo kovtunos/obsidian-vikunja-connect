@@ -2,6 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { VikunjaApi } from "../src/api";
 import { Transport, ApiResponse } from "../src/transport";
+import { setLanguage } from "../src/i18n";
+
+setLanguage("ru");
 
 const credentials = {baseUrl:"https://tasks.example",token:"not-a-real-token"};
 const config = {project:"DEMO",columns:["Doing","Review"]};
@@ -106,4 +109,13 @@ test("невалидный envelope и пагинация не дают успе
   await assert.rejects(fixture({[tasksPath+1]:{data:{error:"bad"}}}).api.snapshot(config));
   await assert.rejects(fixture({[projectsPath+1]:{data:{items:[],total:1,total_pages:"bad"}}}).api.projects());
   await assert.rejects(fixture({[projectsPath+1]:paginated([],1,1)}).api.projects());
+});
+
+test("English diagnostics retain project codes and original column names", async () => {
+  setLanguage("en");
+  try {
+    await assert.rejects(fixture().api.snapshot({...config,project:"MISSING"}), /Project MISSING.*token permissions/);
+    const result = await fixture().api.snapshot({...config,columns:["Обзор"]});
+    assert.deepEqual(result.warnings, ["Column “Обзор” is missing."]);
+  } finally { setLanguage("ru"); }
 });

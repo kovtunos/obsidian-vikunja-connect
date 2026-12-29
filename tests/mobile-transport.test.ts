@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { createMobileTransport } from "../src/transport";
 import { VikunjaApi } from "../src/api";
 import { UserError } from "../src/config";
+import { setLanguage } from "../src/i18n";
+
+setLanguage("ru");
 
 const credentials = { baseUrl: "https://vikunja.example/subpath", token: "dummy-secret-token" };
 const maxResponseBytes = 16 * 1024 * 1024;

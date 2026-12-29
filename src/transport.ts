@@ -1,3 +1,4 @@
+import { text } from "./i18n";
 import type * as Http from "node:http";
 import type * as Https from "node:https";
 import type { RequestUrlParam, RequestUrlResponse } from "obsidian";
@@ -12,22 +13,22 @@ export type Transport = (path: string) => Promise<ApiResponse>;
 const MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
 
 function connectionError(): UserError {
-  return new UserError("Нет связи с Vikunja. Проверь подключение, URL и сертификат сервера.");
+  return new UserError(text("Could not connect to Vikunja. Check your connection, the server URL, and its certificate.", "Нет связи с Vikunja. Проверь подключение, URL и сертификат сервера."));
 }
 
 function statusError(status: number): UserError {
-  return new UserError(status === 401 ? "Vikunja отклонила токен (401)." :
-    status === 403 ? "Нет прав на чтение данных Vikunja (403)." :
-    status >= 300 && status < 400 ? "Vikunja вернула перенаправление. Укажите конечный URL сервера в настройках." :
-    status === 429 ? "Vikunja ограничила частоту запросов (429). Увеличь интервал обновления." :
-    "Ошибка Vikunja (HTTP " + status + ").");
+  return new UserError(status === 401 ? text("Vikunja rejected the token (401).", "Vikunja отклонила токен (401).") :
+    status === 403 ? text("The token does not have permission to read Vikunja data (403).", "Нет прав на чтение данных Vikunja (403).") :
+    status >= 300 && status < 400 ? text("Vikunja returned a redirect. Enter the final server URL in the settings.", "Vikunja вернула перенаправление. Укажите конечный URL сервера в настройках.") :
+    status === 429 ? text("Vikunja rate limit reached (429). Increase the refresh interval.", "Vikunja ограничила частоту запросов (429). Увеличь интервал обновления.") :
+    text(`Vikunja error (HTTP ${status}).`, `Ошибка Vikunja (HTTP ${status}).`));
 }
 
-function parseJson(text: string): ApiResponse {
+function parseJson(body: string): ApiResponse {
   try {
-    return { data: JSON.parse(text) };
+    return { data: JSON.parse(body) };
   } catch {
-    throw new UserError("Vikunja вернула некорректный JSON.");
+    throw new UserError(text("Vikunja returned invalid JSON.", "Vikunja вернула некорректный JSON."));
   }
 }
 
@@ -57,7 +58,7 @@ export function createMobileTransport(
 ): Transport {
   return async (path) => {
     if (!path.startsWith("/api/v2/") || path.includes("..")) {
-      throw new UserError("Некорректный путь API.");
+      throw new UserError(text("Invalid API path.", "Некорректный путь API."));
     }
     let timer: NodeJS.Timeout | undefined;
     try {
@@ -81,7 +82,7 @@ export function createMobileTransport(
       // The native API has already buffered the body; this cannot bound download
       // memory, only prevent oversized responses from reaching JSON parsing.
       if (exceedsResponseLimit(response.text)) {
-        throw new UserError("Ответ Vikunja слишком большой.");
+        throw new UserError(text("The Vikunja response is too large.", "Ответ Vikunja слишком большой."));
       }
       return parseJson(response.text);
     } finally {
@@ -96,7 +97,7 @@ export function createTransport(credentials: Credentials, timeoutMs = 15000): Tr
   const https: typeof Https = require("node:https");
   return (path) => new Promise((resolve, reject) => {
     if (!path.startsWith("/api/v2/") || path.includes("..")) {
-      reject(new UserError("Некорректный путь API."));
+      reject(new UserError(text("Invalid API path.", "Некорректный путь API.")));
       return;
     }
     const url = new URL(credentials.baseUrl + path);
@@ -129,21 +130,21 @@ export function createTransport(credentials: Credentials, timeoutMs = 15000): Tr
         if (length > MAX_RESPONSE_BYTES) {
           response.destroy();
           clearTimeout(timer);
-          reject(new UserError("Ответ Vikunja слишком большой."));
+          reject(new UserError(text("The Vikunja response is too large.", "Ответ Vikunja слишком большой.")));
           return;
         }
         chunks.push(chunk);
       });
       response.on("error", () => {
         clearTimeout(timer);
-        reject(new UserError("Не удалось полностью загрузить ответ Vikunja."));
+        reject(new UserError(text("Could not download the complete Vikunja response.", "Не удалось полностью загрузить ответ Vikunja.")));
       });
       response.on("end", () => {
         clearTimeout(timer);
         try {
           resolve(parseJson(Buffer.concat(chunks).toString("utf8")));
         } catch (error) {
-          reject(error instanceof UserError ? error : new UserError("Vikunja вернула некорректный JSON."));
+          reject(error instanceof UserError ? error : new UserError(text("Vikunja returned invalid JSON.", "Vikunja вернула некорректный JSON.")));
         }
       });
     });
